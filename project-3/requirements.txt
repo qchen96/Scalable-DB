@@ -1,0 +1,16 @@
+# requirements.txt: the Python packages this project needs.
+# setup.sh installs them into the project's virtual environment (.venv) with:
+#     .venv/bin/pip install -r requirements.txt
+
+# Official Google client for Bigtable. Talks to the local emulator when
+# BIGTABLE_EMULATOR_HOST is set (config.py and env.sh set it).
+google-cloud-bigtable
+
+# Loads the generated CSV into a DataFrame for ingestion and analysis.
+pandas
+
+# Generates the 500,000-row synthetic dataset quickly (vectorized, seed=42).
+numpy
+
+# Runs the Stage 4 analytics notebook.
+jupyter
