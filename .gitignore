@@ -3,3 +3,4 @@ __pycache__/
 .venv*/
 .ipynb_checkpoints/
 .pytest_cache/
+project-3/smart_grid_telemetry.csv

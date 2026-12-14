@@ -177,3 +177,12 @@ cbt read grid_telemetry prefix=US-EAST#MTR-0100 count=5
 - **`ERR_SURGE_258` is stored as `ERR_SURGE_25`.** The `<U12` dtype holds only 12 characters. Match either value in Q6.
 - **A.1 says "~5.2 days", but the code generates 7 days.** The expected answers come from the code.
 - **The `__main__` block on p. 11 is missing underscores.** Write it as `if __name__ == "__main__":`.
+
+## Dataset
+
+The full dataset (`smart_grid_telemetry.csv`, 500,000 rows, ~30 MB) is too large to preview on GitHub, so it is not committed.
+`smart_grid_telemetry_sample.csv` holds the first 1,000 rows. Recreate the full file exactly (fixed seed 42) with:
+
+```bash
+python generate_data.py
+```
