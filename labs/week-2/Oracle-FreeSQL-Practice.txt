@@ -1,0 +1,268 @@
+Oracle-FreeSQL
+==============
+
+https://freesql.com/
+----------------------
+
+Schema: Human Resource (HR)
+---------------------------
+
+Tables
+------
+(01) HR.COUNTRIES
+     COUNTRY_ID
+     COUNTRY_NAME
+     REGION_ID
+
+(02) HR.DEPARTMENTS
+     DEPARTMENT_ID
+     DEPARTMENT_NAME
+     MANAGER_ID
+     LOCATION_ID
+
+(03) HR.EMPLOYEES
+     EMPLOYEE_ID
+     FIRST_NAME
+     LAST_NAME
+     EMAIL
+     PHONE_NUMBER
+     HIRE_DATE
+     JOB_ID
+     SALARY
+     COMMISSION_PCT
+     MANAGER_ID
+     DEPARTMENT_ID
+
+(04) HR.JOBS
+     JOB_ID
+     JOB_TITLE
+     MIN_SALARY
+     MAX_SALARY
+
+(05) HR.JOBS_HISTORY
+     EMPLOYEE_ID
+     START_DATE
+     END_DATE
+     JOB_ID
+     DEPARTMENT_ID
+
+(06) HR.LOCATIONS
+     LOCATION_ID
+     STREET_ADDRESS
+     POSTAL_CODE
+     CITY
+     STATE_PROVINCE
+     COUNTRY_ID
+
+(07) HR.REGIONS
+     REGION_ID
+     REGION_NAME
+
+
+SQL Queries
+===========
+
+<01> Count of Employees per Department with High Salaries.
+Finds departments with more than 5 employees who earn above 8,000, sorted by the highest count.
+OUTPUT: DEPARTMENT, #_of_Employees
+
+SELECT department_id, COUNT(employee_id) AS employee_count
+FROM HR.EMPLOYEES
+WHERE salary > 5000
+GROUP BY department_id
+HAVING COUNT(employee_id) > 5
+ORDER BY employee_count DESC;
+
+SELECT department_id
+FROM HR.EMPLOYEES
+WHERE salary > 5000
+
+SELECT count(distinct department_id)
+FROM HR.EMPLOYEES
+WHERE salary > 5000
+
+###
+
+<02> Department Managers and Their Locations
+Joins departments, employees, and locations to find the full name of each department's manager and their city.
+OUTPUT: DEPARTMENT, EMPLOYEE_NAME, CITY
+
+SELECT count(manager_id) from HR.EMPLOYEES
+SELECT count(distinct manager_id) from HR.EMPLOYEES
+
+SELECT d.department_name, 
+       e.first_name || ' ' || e.last_name AS manager_name, 
+       l.city
+FROM HR.DEPARTMENTS d
+JOIN HR.EMPLOYEES e ON d.manager_id = e.employee_id
+JOIN HR.LOCATIONS l ON d.location_id = l.location_id;
+
+###
+
+<03> Employees Earning More Than the Department Average
+Uses a correlated subquery to find employees who make more than the average salary of their specific department.
+OUTPUT: EMPLOYEE_INFO, SALARY, DEPARTMENT
+
+SELECT employee_id, first_name, last_name, salary, department_id
+FROM HR.EMPLOYEES e
+WHERE salary > (
+    SELECT AVG(salary) 
+    FROM HR.EMPLOYEES 
+    WHERE department_id = e.department_id
+);
+
+SELECT count(*)
+FROM HR.EMPLOYEES e
+WHERE salary > (
+    SELECT AVG(salary) 
+    FROM HR.EMPLOYEES 
+    WHERE department_id = e.department_id
+);
+
+###
+
+<04> Full Geographic Lineage for Departments
+Joins locations, countries, and regions to show where each department is physically located in the world.
+Output: DEPARTMENT, CITY, COUNTRY, REGION
+
+SELECT d.department_name, l.city, c.country_name, r.region_name
+FROM HR.DEPARTMENTS d
+JOIN HR.LOCATIONS l ON d.location_id = l.location_id
+JOIN HR.COUNTRIES c ON l.country_id = c.country_id
+JOIN HR.REGIONS r ON c.region_id = r.region_id;
+
+###
+
+<05> Employees with Job History Changes
+Identifies employees who have switched roles or departments by joining the employee table with the job history log.
+OUTPUT: EMPLOYEE_ID/NAME, START, END, TITLE
+
+SELECT e.employee_id, e.first_name, e.last_name, 
+       jh.start_date, jh.end_date, j.job_title AS old_job_title
+FROM HR.EMPLOYEES e
+JOIN HR.JOB_HISTORY jh ON e.employee_id = jh.employee_id
+JOIN HR.JOBS j ON jh.job_id = j.job_id;
+
+<Q> How many Job Changes overall?
+SELECT count(*)
+FROM HR.EMPLOYEES e
+JOIN HR.JOB_HISTORY jh ON e.employee_id = jh.employee_id
+JOIN HR.JOBS j ON jh.job_id = j.job_id;
+
+###
+
+<06> Maximum Potential vs. Actual Salary Gap
+Calculates how much more money an employee could theoretically make based on the maximum allowed salary for their job title.
+OUTPUT: EMPLOYEE_NAME, TITLE, SALARY, MAX_SAL, GAP_SAL
+
+SELECT e.first_name, e.last_name, j.job_title, e.salary, j.max_salary,
+       (j.max_salary - e.salary) AS salary_gap
+FROM HR.EMPLOYEES e
+JOIN HR.JOBS j ON e.job_id = j.job_id
+WHERE (j.max_salary - e.salary) > 0;
+
+###
+
+<07> Total Compensation Including Commission Percentage
+Calculates total monthly earnings for employees, factoring in those who receive commission percentages.
+OUTPUT: EMP_ID/NAME, SALARY
+
+SELECT employee_id, first_name, last_name, salary,
+       CASE 
+           WHEN commission_pct IS NOT NULL THEN salary + (salary * commission_pct)
+           ELSE salary 
+       END AS total_compensation
+FROM HR.EMPLOYEES;
+
+<Q1> List Employees where they work with COMMISSION-only
+SELECT employee_id, first_name, last_name, commission_pct
+FROM HR.EMPLOYEES
+WHERE (salary IS NULL OR salary = 0)
+  AND commission_pct IS NOT NULL;
+
+<Q2> List Employees without COMMISSION:
+SELECT employee_id, first_name, last_name, salary
+FROM HR.EMPLOYEES
+WHERE commission_pct IS NULL
+ORDER BY last_name, first_name;
+
+<Q3> List of all employees with both types of compensation:
+SELECT employee_id, first_name, last_name, salary, commission_pct
+FROM HR.EMPLOYEES
+WHERE salary IS NOT NULL 
+  AND salary > 0
+  AND commission_pct IS NOT NULL;
+
+###
+
+<08> Self-Join to Find Employee-Manager Hierarchy
+Uses a self-join on the employees table to list every employee alongside their direct supervisor.
+OUTPUT: EMPLOYEE MANAGER
+
+SELECT emp.first_name || ' ' || emp.last_name AS employee_name,
+       mgr.first_name || ' ' || mgr.last_name AS manager_name
+FROM HR.EMPLOYEES emp
+LEFT JOIN HR.EMPLOYEES mgr ON emp.manager_id = mgr.employee_id;
+
+<Q> Employees with NO Managers!
+SELECT EMPLOYEE_ID, FIRST_NAME, LAST_NAME, HIRE_DATE, DEPARTMENT_ID, manager_id
+FROM HR.EMPLOYEES
+WHERE manager_id is NULL
+
+###
+
+<09> Departments with No Employees (Anti-Join)
+Identifies setup departments that do not currently have any active employees assigned to them.
+OUTPUT: DEPARTMENT_INFO
+
+SELECT department_id, department_name
+FROM HR.DEPARTMENTS d
+WHERE NOT EXISTS (
+    SELECT 1 
+    FROM HR.EMPLOYEES e 
+    WHERE e.department_id = d.department_id
+);
+
+E.g., (DEPARTMENT_ID = 270 Payroll)
+SELECT COUNT(*) FROM HR.EMPLOYEES WHERE DEPARTMENT_ID = 270
+
+###
+
+<10> Job Titles with Their Average Salaries and Employee Counts
+Aggregates employee data by job title to see popular roles and how well they pay on average.
+OUTPUT: JOB_TITLE, #_of_EMPLOYEES, AVG_SALARY
+
+SELECT j.job_title, 
+       COUNT(e.employee_id) AS total_employees, 
+       ROUND(AVG(e.salary), 2) AS average_salary
+FROM HR.EMPLOYEES e
+JOIN HR.JOBS j ON e.job_id = j.job_id
+GROUP BY j.job_title;
+
+###
+
+<11> Employees Hired in a Specific Date Window
+Filters employees who joined the company during a specific timeframe, ordered by tenure.
+OUTPUT: EMPLOYEE_INFO, HIRE_DATE
+
+SELECT employee_id, first_name, last_name, hire_date
+FROM HR.EMPLOYEES
+WHERE hire_date BETWEEN TO_DATE('2013-01-01', 'YYYY-MM-DD') 
+                    AND TO_DATE('2023-12-31', 'YYYY-MM-DD')
+ORDER BY hire_date ASC;
+
+###
+
+<12> Top 3 Highest Paid Employees per Department (Window Function)
+Uses a window function to rank and isolate the top three earners inside every department.
+OUTPUT: DEPARTMENT, EMPLOYEE, SALARY
+
+SELECT department_id, first_name, last_name, salary
+FROM (
+    SELECT department_id, first_name, last_name, salary,
+           DENSE_RANK() OVER (PARTITION BY department_id ORDER BY salary DESC) as salary_rank
+    FROM HR.EMPLOYEES
+) ranked_employees
+WHERE salary_rank <= 3;
+
+###
